@@ -44,7 +44,7 @@ In Cursor or Claude Code:
 - `tahuna-setup-hardware` - Install/login to Tahuna, initialize a project, and choose GPU/volume settings.
 - `tahuna-train-project` - Sync code/data, launch Tahuna training, monitor runs, and inspect artifacts.
 - `tahuna-serve-model` - Deploy a trained model as a Tahuna serve, call inference, monitor logs, and stop serves.
-- `tahuna-autoresearch-project` - Run autonomous research loops that edit allowed files, launch detached Tahuna runs, score metrics, and keep a local experiment ledger.
+- `tahuna-autoresearch-project` - Run bounded Auto-Research loops with `tahuna research run`, tracked-file patches, session JSON, and progress graphs.
 
 ## Skill Philosophy
 
