@@ -1,13 +1,13 @@
 ---
 name: tahuna-train-project
-description: User-facing Tahuna training workflow. Use when an agent is helping a Tahuna user prepare a Python project for training, validate tahuna.toml, smoke-check project readiness, sync code/data, set runtime environment variables, launch tahuna train, monitor logs/status, inspect storage/artifacts, control compute lifecycle, or troubleshoot failed training runs.
+description: Prepare, launch, monitor, and troubleshoot Tahuna training runs from a local Python project. Use when the task involves validating tahuna.toml, smoke-checking project readiness, syncing code/data, setting runtime environment variables, launching tahuna train, monitoring logs/status, inspecting storage/artifacts, controlling compute lifecycle, or debugging failed training runs.
 ---
 
 # Tahuna Train Project
 
 ## Goal
 
-Help a user launch and inspect a Tahuna training run from their own project directory. Keep the workflow focused on the user's project files and Tahuna CLI commands.
+Launch and inspect Tahuna training runs from the project directory. Keep the workflow focused on project files and Tahuna CLI commands.
 
 Before starting a paid run, show the exact command, compute settings, expected output path, and cancel command, then ask the user to confirm.
 

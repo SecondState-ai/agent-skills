@@ -1,13 +1,13 @@
 ---
 name: tahuna-serve-model
-description: User-facing Tahuna serving workflow. Use when an agent is helping a Tahuna user configure inference.py or serve settings, choose a run artifact or storage prefix, deploy a model as a long-running serve, prepare API-key/authenticated inference calls, monitor tahuna serve status/logs, control serving cost, or stop a running serve.
+description: Deploy trained model artifacts as Tahuna serves and operate long-running inference compute. Use when the task involves configuring inference.py or serve settings, choosing a run artifact or storage prefix, creating tahuna serve deployments, preparing API-key-authenticated inference calls, monitoring serve status/logs, controlling serving cost, or stopping a running serve.
 ---
 
 # Tahuna Serve Model
 
 ## Goal
 
-Help a user turn a trained model artifact into a Tahuna serve. Assume the agent is operating in the user's project directory and using the Tahuna CLI.
+Turn a trained model artifact into a Tahuna serve from the project directory using the Tahuna CLI.
 
 Before starting a long-running serve, show the source model path/prefix, compute settings when known, inference URL shape, and stop command, then ask the user to confirm.
 

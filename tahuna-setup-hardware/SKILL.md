@@ -1,13 +1,13 @@
 ---
 name: tahuna-setup-hardware
-description: User-facing Tahuna setup and hardware selection workflow. Use when an agent is helping a Tahuna user install or log into the CLI, confirm account/provider readiness, run tahuna init, inspect a Python ML project, choose GPU type/count/volume, configure data/output paths, control cost risk, or recover from no-capacity GPU selection during setup.
+description: Initialize a local Python ML project for Tahuna and choose safe compute settings. Use when the task involves installing or logging into the Tahuna CLI, confirming account/provider readiness, running tahuna init, inspecting project readiness, choosing GPU type/count/volume, configuring data/output paths, controlling setup cost risk, or recovering from no-capacity GPU selection.
 ---
 
 # Tahuna Setup Hardware
 
 ## Goal
 
-Help a user get a local Python ML project ready for Tahuna and choose compute that is likely to fit the job without overspending. Assume the agent is working in the user's project directory, not inside the Tahuna repository.
+Prepare a local Python ML project for Tahuna and choose compute that is likely to fit the job without overspending. Work from the project directory, not inside the Tahuna repository.
 
 Before launching paid compute, show the selected GPU, GPU count, volume size, command to be run, and cleanup command, then ask the user to confirm.
 
