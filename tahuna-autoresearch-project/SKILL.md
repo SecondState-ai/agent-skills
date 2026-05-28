@@ -41,11 +41,18 @@ Auto-Research is ready to reuse warm Tahuna compute when every trial keeps the s
 Before starting a long loop, prefer one explicit warm baseline run when the user accepts the cost:
 
 ```bash
-tahuna sync
-tahuna train --keep-warm-minutes <minutes>
+tahuna research run \
+  --program program.md \
+  --metric final:<metric> \
+  --minimize \
+  --max-trials <n> \
+  --max-spend-usd <usd> \
+  --max-trial-minutes <minutes> \
+  --keep-warm-minutes <warm-minutes> \
+  --editable <path>
 ```
 
-Then subsequent trial runs can use the environment's current warm compute session. The canonical link is backend-owned by the Tahuna environment; do not look for a session in `.tahuna/`.
+The baseline run starts the warm compute session. Subsequent `tahuna research run --resume <session-id>` trials reuse the environment's current warm compute session. The canonical link is backend-owned by the Tahuna environment; do not look for a session in `.tahuna/`.
 
 Warm compute constraints:
 
