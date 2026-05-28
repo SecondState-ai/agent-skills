@@ -117,6 +117,25 @@ Use one GPU unless the user's training code is known to support multi-GPU execut
 
 If the user wants to limit cost risk, start with a small smoke run or detached run on the smallest viable GPU, then scale after confirming logs and artifact output.
 
+Warm compute for fast iteration:
+
+```bash
+tahuna train --keep-warm-minutes 10
+tahuna sync
+tahuna train --warm
+```
+
+Warm compute is owned by the backend environment, not by `.tahuna/`. One environment has one current warm compute session. `tahuna train --warm` attaches only to that canonical session and does not silently fall back to a cold run.
+
+Keep these constraints explicit:
+
+- code/data changes are fine; sync them before `--warm`
+- runtime spec changes stale the warm session and schedule it for termination
+- runtime spec means GPU type/count, volume, framework, framework version, Python version, and image
+- do not combine `--warm` with GPU or volume overrides
+- if warm compute is stale, start a new `--keep-warm-minutes` run
+- if warm compute is busy, wait or ask whether to cancel/monitor the active run
+
 ## Monitor
 
 Use run commands after launch:

@@ -34,6 +34,30 @@ tahuna research run \
 
 Use `--maximize` instead of `--minimize` when higher metric values are better. Tahuna CLI is the harness; it does not launch, configure, or manage this agent.
 
+## Warm compute
+
+Auto-Research is ready to reuse warm Tahuna compute when every trial keeps the same runtime spec and only changes tracked code inside the editable allowlist.
+
+Before starting a long loop, prefer one explicit warm baseline run when the user accepts the cost:
+
+```bash
+tahuna sync
+tahuna train --keep-warm-minutes <minutes>
+```
+
+Then subsequent trial runs can use the environment's current warm compute session. The canonical link is backend-owned by the Tahuna environment; do not look for a session in `.tahuna/`.
+
+Warm compute constraints:
+
+- keep the same environment runtime spec for the whole session
+- do not edit `tahuna.toml` runtime fields unless the user explicitly agrees to stale and replace the warm session
+- do not change GPU type/count, volume, framework, framework version, Python version, or image
+- changing tracked code and synced data is fine
+- run only one trial at a time per warm environment
+- if warm compute is stale or busy, stop and report it; do not silently fall back to cold ephemeral compute
+
+If a trial requires a runtime spec change, treat it as a new compute decision: explain that the current warm session will be terminated and ask before continuing.
+
 ## Session workflow
 
 1. Read `program.md` and `.tahuna/research/<session-id>.json`.
@@ -41,21 +65,22 @@ Use `--maximize` instead of `--minimize` when higher metric values are better. T
 3. Re-read the editable allowlist, metric name, direction, baseline value, incumbent value, prior trial labels, and recent inconclusive reasons.
 4. Make one coherent tracked-file candidate patch inside the editable allowlist.
 5. Do not add untracked files. Current Tahuna Auto-Research only supports tracked-file candidate patches.
-6. Run cheap local validation when it is obvious and safe for the project.
-7. Verify the diff scope:
+6. Preserve the runtime spec unless the user explicitly approves replacing warm compute.
+7. Run cheap local validation when it is obvious and safe for the project.
+8. Verify the diff scope:
 
 ```bash
 git diff --name-only
 git status --short
 ```
 
-8. Resume exactly one trial:
+9. Resume exactly one trial:
 
 ```bash
 tahuna research run --resume <session-id>
 ```
 
-9. After the trial, inspect the updated session JSON and regenerate the graph when useful:
+10. After the trial, inspect the updated session JSON and regenerate the graph when useful:
 
 ```bash
 tahuna research graph <session-id>
@@ -69,7 +94,8 @@ The default graph path is `.tahuna/research/<session-id>/progress.svg`. It shows
 - Let Tahuna decide accept, reject, or inconclusive. Do not implement a separate scorer or local ledger.
 - Preserve the final metric emission contract, such as `eval_loss=<number>`.
 - Never edit outside the session editable allowlist.
-- Never change provider credentials, runtime secrets, `tahuna.toml`, lockfiles, or data files unless the user explicitly expands scope.
+- Never change provider credentials, runtime secrets, lockfiles, or data files unless the user explicitly expands scope.
+- Never change `tahuna.toml` runtime fields during warm Auto-Research unless the user explicitly accepts replacing the warm session.
 - Stop after repeated inconclusive failures, especially repeated missing metrics, sync failures, timeouts, or candidate patches with no tracked diff.
 - Stop immediately when the session status becomes `budget_exhausted`.
 
