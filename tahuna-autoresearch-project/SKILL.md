@@ -1,6 +1,6 @@
 ---
 name: tahuna-autoresearch-project
-description: Run bounded Tahuna Auto-Research loops from a local Tahuna project. Use when the user asks to start or resume autoresearch, iterate from a program.md brief, make tracked-file candidate patches, call tahuna research run --resume, inspect tahuna research graph, or stop on budget/time/inconclusive limits.
+description: Run bounded Tahuna Auto-Research loops from a local Tahuna project. Use when the user asks to start or resume autoresearch, iterate from a program.md brief, make tracked-file candidate patches, call tahuna research run --resume with --trial-title, inspect Dashboard Hillclimb or tahuna research graph, or stop on budget/time/inconclusive limits.
 ---
 
 # Tahuna Autoresearch Project
@@ -34,6 +34,8 @@ tahuna research run \
 
 Use `--maximize` instead of `--minimize` when higher metric values are better. Tahuna CLI is the harness; it does not launch, configure, or manage this agent.
 
+When the user is authenticated, the CLI best-effort syncs the session snapshot to Tahuna after local session saves. The local `.tahuna/research/<session-id>.json` file remains the resume source of truth; the synced backend metadata is for Dashboard Hillclimb visibility.
+
 ## Warm compute
 
 Auto-Research is ready to reuse warm Tahuna compute when every trial keeps the same runtime spec and only changes tracked code inside the editable allowlist.
@@ -52,7 +54,7 @@ tahuna research run \
   --editable <path>
 ```
 
-The baseline run starts the warm compute session. Subsequent `tahuna research run --resume <session-id>` trials reuse the environment's current warm compute session. The canonical link is backend-owned by the Tahuna environment; do not look for a session in `.tahuna/`.
+The baseline run starts the warm compute session. Subsequent `tahuna research run --resume <session-id> --trial-title "<short label>"` trials reuse the environment's current warm compute session. The canonical link is backend-owned by the Tahuna environment; do not look for a session in `.tahuna/`.
 
 Warm compute constraints:
 
@@ -81,13 +83,14 @@ git diff --name-only
 git status --short
 ```
 
-9. Resume exactly one trial:
+9. Choose a short, human-readable trial title that describes the candidate patch. Prefer labels such as `add 5% warmup`, `lower lr to 5e-5`, or `rank 16 lora`, not generic labels like `trial 3`.
+10. Resume exactly one trial:
 
 ```bash
-tahuna research run --resume <session-id>
+tahuna research run --resume <session-id> --trial-title "<short label>"
 ```
 
-10. After the trial, inspect the updated session JSON and regenerate the graph when useful:
+11. After the trial, inspect the updated session JSON and regenerate the graph when useful:
 
 ```bash
 tahuna research graph <session-id>
@@ -95,11 +98,14 @@ tahuna research graph <session-id>
 
 The default graph path is `.tahuna/research/<session-id>/progress.svg`. It shows the baseline, accepted trials, rejected trials, inconclusive trials, and running best line.
 
+The Dashboard Hillclimb view reads synced research metadata when available. Use it to compare all baseline/trial points, latest/final values, verdicts, and the running-best line. If a session was created before backend sync existed, the dashboard may fall back to run-name inference and have less readable labels.
+
 ## Loop rules
 
 - Loop only for the user-requested wall-clock duration, for example 2 hours.
 - Let Tahuna decide accept, reject, or inconclusive. Do not implement a separate scorer or local ledger.
 - Preserve the final metric emission contract, such as `eval_loss=<number>`.
+- Always pass `--trial-title` on resume so the Dashboard graph and table have readable experiment labels.
 - Never edit outside the session editable allowlist.
 - Never change provider credentials, runtime secrets, lockfiles, or data files unless the user explicitly expands scope.
 - Never change `tahuna.toml` runtime fields during warm Auto-Research unless the user explicitly accepts replacing the warm session.
@@ -127,6 +133,7 @@ End with:
 - current session status
 - trial count by label: accepted, rejected, inconclusive
 - graph path
+- Dashboard Hillclimb status when synced metadata is available
 - files changed in the best accepted patch
 - remaining wall-clock or budget constraints
 - recommended next hypotheses

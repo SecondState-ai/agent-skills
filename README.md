@@ -44,7 +44,7 @@ In Cursor or Claude Code:
 - `tahuna-setup-hardware` - Install/login to Tahuna, initialize a project, and choose GPU/volume settings.
 - `tahuna-train-project` - Sync code/data, launch Tahuna training, monitor runs, and inspect artifacts.
 - `tahuna-serve-model` - Deploy a trained model as a Tahuna serve, call inference, monitor logs, and stop serves.
-- `tahuna-autoresearch-project` - Run bounded Auto-Research loops with `tahuna research run`, tracked-file patches, session JSON, and progress graphs.
+- `tahuna-autoresearch-project` - Run bounded Auto-Research loops with `tahuna research run`, tracked-file patches, `--trial-title` labels, session JSON, Dashboard Hillclimb sync, and progress graphs.
 
 ## Skill Philosophy
 
@@ -55,6 +55,7 @@ Skills in this repo should be focused on concrete Tahuna workflows:
 - launching and monitoring training
 - serving trained models
 - iterating on training code with bounded autoresearch loops
+- labeling and inspecting autoresearch experiments in Tahuna Hillclimb
 - stopping active compute when it is no longer needed
 
 They should help an agent take action in a user's project, not provide generic
