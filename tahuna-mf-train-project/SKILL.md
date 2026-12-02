@@ -145,8 +145,10 @@ tahuna-mf run list
 tahuna-mf run show <run_id>
 tahuna-mf run logs <run_id>
 tahuna-mf run watch <run_id>
-tahuna-mf run metrics --tail 5 <run_id>
+tahuna-mf run metrics --metric eval/loss --tail 5 <run_id>
 ```
+
+Replace `eval/loss` with the metric key shown in the dashboard or in `recent_metrics` from `tahuna-mf run logs --verbose <run_id>`.
 
 To stop active work:
 

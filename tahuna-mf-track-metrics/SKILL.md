@@ -29,11 +29,11 @@ Use an existing run when available. For a requested smoke test, use a small work
 ```bash
 tahuna-mf train --no-keep-warm
 tahuna-mf run logs --tail 100 <run_id>
-tahuna-mf run metrics --tail 5 <run_id>
-tahuna-mf run metrics --metric eval/loss --tail 5 <run_id>
+tahuna-mf run logs --verbose <run_id>
+tahuna-mf run metrics --metric train/loss eval/loss --tail 5 <run_id>
 ```
 
-Discover the actual names before filtering. Trainer commonly reports `train/loss` and `eval/loss`. Check the run's Metrics view in the dashboard or use `tahuna-mf run metrics --verbose --tail 5 <run_id>` to confirm `source: "wandb"`. A console loss line alone only confirms stdout logging. Use the exact captured key for Auto-Research, for example `--metric final:eval/loss`.
+Discover metric names in the dashboard or in `recent_metrics` from the verbose logs. Check for `source: "wandb"` there. Trainer commonly reports `train/loss` and `eval/loss`. The `run metrics` command requires at least one named metric. A console loss line alone only confirms stdout logging. Use the exact captured key for Auto-Research, for example `--metric final:eval/loss`.
 
 ## Diagnose an empty chart
 

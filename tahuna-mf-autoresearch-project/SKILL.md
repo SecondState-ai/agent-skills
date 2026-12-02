@@ -104,7 +104,7 @@ The Dashboard Hillclimb view reads synced research metadata when available. Use 
 
 - Loop only for the user-requested wall-clock duration, for example 2 hours.
 - Let Model Factory decide accept, reject, or inconclusive. Do not implement a separate scorer or local ledger.
-- Preserve the exact metric key emitted by the baseline. For W&B and Transformers this may be `eval/loss`, so use `--metric final:eval/loss` after confirming the key with `tahuna-mf run metrics --tail 5 <run_id>`. Use `$tahuna-mf-track-metrics` if the baseline is missing the metric.
+- Preserve the exact metric key emitted by the baseline. For W&B and Transformers this may be `eval/loss`, so use `--metric final:eval/loss` after confirming the key in `recent_metrics` from `tahuna-mf run logs --verbose <run_id>`. Use `$tahuna-mf-track-metrics` if the baseline is missing the metric.
 - Always pass `--trial-title` on resume so the Dashboard graph and table have readable experiment labels.
 - Never edit outside the session editable allowlist.
 - Never change provider credentials, runtime secrets, lockfiles, or data files unless the user explicitly expands scope.

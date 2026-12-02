@@ -82,7 +82,7 @@ print(
 )
 ```
 
-Once the run is training, verify metrics with `tahuna-mf run metrics --verbose --tail 5 <run_id>`. Use the run's artifact list to verify saved models separately.
+Once the run is training, inspect `recent_metrics` using `tahuna-mf run logs --verbose <run_id>`. Use the run's artifact list to verify saved models separately.
 
 ## Upstream references
 
