@@ -1,0 +1,4 @@
+interface:
+  display_name: "Model Factory Train Project"
+  short_description: "Sync and launch Model Factory training runs"
+  default_prompt: "Use $tahuna-mf-train-project to prepare and run my Model Factory training job."

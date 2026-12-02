@@ -1,0 +1,4 @@
+interface:
+  display_name: "Model Factory Serve Model"
+  short_description: "Deploy and call Model Factory model serves"
+  default_prompt: "Use $tahuna-mf-serve-model to serve a trained Model Factory model."

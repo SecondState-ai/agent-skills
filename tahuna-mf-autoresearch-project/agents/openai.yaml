@@ -1,0 +1,4 @@
+interface:
+  display_name: "Model Factory Autoresearch Project"
+  short_description: "Run bounded Auto-Research loops with Model Factory research, trial labels, and Hillclimb progress."
+  default_prompt: "Use $tahuna-mf-autoresearch-project to run an autoresearch loop for my Model Factory project and label each trial for Hillclimb."

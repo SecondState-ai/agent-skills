@@ -1,0 +1,4 @@
+interface:
+  display_name: "Track Model Factory Metrics"
+  short_description: "Capture W&B metrics and verify Model Factory runs"
+  default_prompt: "Use $tahuna-mf-track-metrics to integrate W&B tracking and verify that my training and evaluation metrics appear in Model Factory."

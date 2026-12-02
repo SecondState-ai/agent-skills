@@ -1,0 +1,4 @@
+interface:
+  display_name: "Model Factory Setup Hardware"
+  short_description: "Initialize Model Factory and choose compute"
+  default_prompt: "Use $tahuna-mf-setup-hardware to set up my Model Factory project and pick a GPU."

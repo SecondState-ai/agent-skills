@@ -1,15 +1,15 @@
 ---
-name: tahuna-setup-hardware
-description: Initialize a local Python ML project for Tahuna and choose safe compute settings. Use when the task involves installing or logging into the Tahuna CLI, confirming account/provider readiness, running tahuna init, inspecting project readiness, choosing GPU type/count/volume, configuring data/output paths, controlling setup cost risk, or recovering from no-capacity GPU selection.
+name: tahuna-mf-setup-hardware
+description: Initialize a local Python ML project for Model Factory and choose safe compute settings. Use when the task involves installing or logging into the `tahuna-mf` CLI, confirming account/provider readiness, running tahuna-mf init, inspecting project readiness, choosing GPU type/count/volume, configuring data/output paths, controlling setup cost risk, or recovering from no-capacity GPU selection.
 ---
 
-# Tahuna Setup Hardware
+# Model Factory Setup Hardware
 
 ## Goal
 
-Prepare a local Python ML project for Tahuna and choose compute that is likely to fit the job without overspending. Work from the project directory, not inside the Tahuna repository.
+Prepare a local Python ML project for Model Factory and choose compute that is likely to fit the job without overspending. Work from the user's ML project directory.
 
-Before launching paid compute, show the selected GPU, GPU count, volume size, command to be run, and cleanup command, then ask the user to confirm.
+Keep the selected GPU, GPU count, volume size, command, and cleanup path within the user's authorized scope and budget.
 
 ## Inspect The Project
 
@@ -32,43 +32,35 @@ Look for:
 
 Do not rewrite the user's training code unless they explicitly ask. If required files are missing, explain the gap and propose the smallest project change needed.
 
-## Install, Auth, And Provider Readiness
+## Install, Auth, and AWS Readiness
 
-If `tahuna` is not installed, suggest the official installer:
+Install the CLI when `tahuna-mf` is missing:
 
 ```bash
-curl -fsSL https://tahuna.app/install.sh | bash
+curl -fsSL https://modelfactory.trysecondstate.com/install.sh | bash
 ```
 
 Then authenticate:
 
 ```bash
-tahuna login
+tahuna-mf login
 ```
 
 Verify the CLI and auth without launching compute:
 
 ```bash
-tahuna version
-tahuna env list
-tahuna gpus list
+tahuna-mf version
+tahuna-mf env list
+tahuna-mf gpus list
 ```
 
-If the user is working against a local development Tahuna instance, use `tahuna-dev` only when they already have it installed and explicitly want local dev behavior.
+The installer targets the hosted Model Factory platform. For self-hosted use, set `TAHUNA_MF_API_URL` to the deployment URL and `TAHUNA_MF_CONFIG_DIR` to a separate profile directory before logging in. Confirm the target before launching compute.
 
-If Tahuna reports that no compute provider is configured, direct the user to the Tahuna dashboard Providers view and have them add a Runpod credential there. Do not store provider API keys in the project, `tahuna.toml`, or `.env` files.
-
-Provider and runtime secrets are separate:
-
-- provider credentials live in the Tahuna dashboard Providers view
-- runtime secrets such as `HF_TOKEN` are set later with `tahuna env_vars`
-- runtime tokens are internal to Tahuna and should never be copied into user code
-
-If the provider reports insufficient balance, stop before init/run and ask the user to fund or change the provider account.
+The deployment operator configures AWS provisioning credentials and networking. Use `tahuna-mf gpus list` to check the available catalog. If AWS provisioning fails, check the selected region, instance availability and quotas, runtime image access, and whether workers can reach the deployment. Keep AWS provisioning credentials out of the training project and runtime environment. Use `tahuna-mf env_vars` for dependencies such as `HF_TOKEN`. Model Factory supplies its runtime and W&B tracking credentials when the worker starts.
 
 ## Project Readiness
 
-Before `tahuna init .`, check that the local project can be reasoned about:
+Before `tahuna-mf init .`, check that the local project can be reasoned about:
 
 ```bash
 test -f pyproject.toml && sed -n '1,220p' pyproject.toml
@@ -89,7 +81,7 @@ Skip local execution if it would download large models, start a long training ru
 Run setup from the project root:
 
 ```bash
-tahuna init .
+tahuna-mf init .
 ```
 
 During prompts, keep choices aligned with the project:
@@ -111,7 +103,7 @@ Treat `tahuna.toml` as the source of truth. Treat `.tahuna/` as local state.
 
 ## Choose Compute
 
-Use the GPU catalog shown by Tahuna prompts or `tahuna gpus list` as the live source of truth. Do not hardcode catalog availability or pricing.
+Use the GPU catalog shown by Model Factory prompts or `tahuna-mf gpus list` as the live source of truth. Do not hardcode catalog availability or pricing.
 
 Pick the smallest GPU class that has enough memory:
 
@@ -134,13 +126,13 @@ Hugging Face model caches and generated artifacts can be larger than the reposit
 Before choosing paid compute, check for already-running work:
 
 ```bash
-tahuna run list
-tahuna serve list
+tahuna-mf run list
+tahuna-mf serve list
 ```
 
-Tell the user that training runs are finite but serves are long-running until stopped. Do not estimate total spend unless Tahuna displays reliable pricing for the selected GPU. When pricing is missing, describe the risk qualitatively and keep the compute choice conservative.
+Tell the user that training runs are finite but serves are long-running until stopped. Do not estimate total spend unless Model Factory displays reliable pricing for the selected GPU. When pricing is missing, describe the risk qualitatively and keep the compute choice conservative.
 
-Confirm these before launch:
+Check these settings before launch:
 
 - selected GPU type
 - GPU count
@@ -151,23 +143,23 @@ Confirm these before launch:
 
 ## Capacity Fallback
 
-If Tahuna reports no capacity:
+If Model Factory reports no capacity:
 
 1. Keep the same memory requirement.
 2. Select another available GPU with similar or larger VRAM.
 3. Avoid retrying the exact GPU type that just failed.
-4. If the terminal is non-interactive, stop and ask the user which fallback GPU to use.
+4. Use a fallback within the authorized budget and memory requirement. Resolve any missing constraints before selecting a more expensive GPU.
 
 For a one-off run, GPU overrides can be applied later during training:
 
 ```bash
-tahuna train --gpu-type "<gpu name>" --gpu-count 1 --volume-gb 80
+tahuna-mf train --gpu-type "<gpu name>" --gpu-count 1 --volume-gb 80
 ```
 
-For the default environment config, use Tahuna's environment update flow when available:
+For the default environment config, use Model Factory's environment update flow when available:
 
 ```bash
-tahuna env update
+tahuna-mf env update
 ```
 
 ## Finish
@@ -181,4 +173,4 @@ End setup with a short handoff:
 - selected GPU/count/volume
 - whether `tahuna.toml` and `.tahuna/environment_id` exist
 - any active runs or serves observed
-- next command, usually `tahuna sync` or `tahuna train`
+- next command, usually `tahuna-mf sync` or `tahuna-mf train`

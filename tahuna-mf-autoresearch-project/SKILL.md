@@ -1,13 +1,13 @@
 ---
-name: tahuna-autoresearch-project
-description: Run bounded Tahuna Auto-Research loops from a local Tahuna project. Use when the user asks to start or resume autoresearch, iterate from a program.md brief, make tracked-file candidate patches, call tahuna research run --resume with --trial-title, inspect Dashboard Hillclimb or tahuna research graph, or stop on budget/time/inconclusive limits.
+name: tahuna-mf-autoresearch-project
+description: Run bounded Model Factory Auto-Research loops from a local Model Factory project. Use when the user asks to start or resume autoresearch, iterate from a program.md brief, make tracked-file candidate patches, call tahuna-mf research run --resume with --trial-title, inspect Dashboard Hillclimb or tahuna-mf research graph, or stop on budget/time/inconclusive limits.
 ---
 
-# Tahuna Autoresearch Project
+# Model Factory Autoresearch Project
 
 ## Quick start
 
-From the Tahuna project root, inspect the project and brief before any paid compute:
+From the Model Factory project root, inspect the project and brief before any paid compute:
 
 ```bash
 pwd
@@ -17,12 +17,12 @@ test -f program.md && sed -n '1,260p' program.md
 git status --short
 ```
 
-If `tahuna.toml` or `.tahuna/environment_id` is missing, use `$tahuna-setup-hardware` first. If `program.md` is missing, ask for the objective, editable scope, metric, direction, and budget before creating one.
+If `tahuna.toml` or `.tahuna/environment_id` is missing, use `$tahuna-mf-setup-hardware` first. If `program.md` is missing, ask for the objective, editable scope, metric, direction, and budget before creating one.
 
 Start a session only after the objective, metric, direction, budget, editable paths, and expected wall-clock duration are clear:
 
 ```bash
-tahuna research run \
+tahuna-mf research run \
   --program program.md \
   --metric final:<metric> \
   --minimize \
@@ -32,18 +32,18 @@ tahuna research run \
   --editable <path>
 ```
 
-Use `--maximize` instead of `--minimize` when higher metric values are better. Tahuna CLI is the harness; it does not launch, configure, or manage this agent.
+Use `--maximize` when higher metric values are better. The `tahuna-mf` CLI runs and records each trial. The agent proposes and applies the candidate changes.
 
-When the user is authenticated, the CLI best-effort syncs the session snapshot to Tahuna after local session saves. The local `.tahuna/research/<session-id>.json` file remains the resume source of truth; the synced backend metadata is for Dashboard Hillclimb visibility.
+When the user is authenticated, the CLI best-effort syncs the session snapshot to Model Factory after local session saves. The local `.tahuna/research/<session-id>.json` file remains the resume source of truth; the synced backend metadata is for Dashboard Hillclimb visibility.
 
 ## Warm compute
 
-Auto-Research is ready to reuse warm Tahuna compute when every trial keeps the same runtime spec and only changes tracked code inside the editable allowlist.
+Auto-Research is ready to reuse warm Model Factory compute when every trial keeps the same runtime spec and only changes tracked code inside the editable allowlist.
 
 Before starting a long loop, prefer one explicit warm baseline run when the user accepts the cost:
 
 ```bash
-tahuna research run \
+tahuna-mf research run \
   --program program.md \
   --metric final:<metric> \
   --minimize \
@@ -54,7 +54,7 @@ tahuna research run \
   --editable <path>
 ```
 
-The baseline run starts the warm compute session. Subsequent `tahuna research run --resume <session-id> --trial-title "<short label>"` trials reuse the environment's current warm compute session. The canonical link is backend-owned by the Tahuna environment; do not look for a session in `.tahuna/`.
+The baseline run starts the warm compute session. Subsequent `tahuna-mf research run --resume <session-id> --trial-title "<short label>"` trials reuse the environment's current warm compute session. The canonical link is backend-owned by the Model Factory environment; do not look for a session in `.tahuna/`.
 
 Warm compute constraints:
 
@@ -73,7 +73,7 @@ If a trial requires a runtime spec change, treat it as a new compute decision: e
 2. Confirm the session status is `awaiting_patch` before editing. Stop if it is `budget_exhausted`, `running`, `running_trial`, or `failed`.
 3. Re-read the editable allowlist, metric name, direction, baseline value, incumbent value, prior trial labels, and recent inconclusive reasons.
 4. Make one coherent tracked-file candidate patch inside the editable allowlist.
-5. Do not add untracked files. Current Tahuna Auto-Research only supports tracked-file candidate patches.
+5. Do not add untracked files. Current Model Factory Auto-Research only supports tracked-file candidate patches.
 6. Preserve the runtime spec unless the user explicitly approves replacing warm compute.
 7. Run cheap local validation when it is obvious and safe for the project.
 8. Verify the diff scope:
@@ -87,13 +87,13 @@ git status --short
 10. Resume exactly one trial:
 
 ```bash
-tahuna research run --resume <session-id> --trial-title "<short label>"
+tahuna-mf research run --resume <session-id> --trial-title "<short label>"
 ```
 
 11. After the trial, inspect the updated session JSON and regenerate the graph when useful:
 
 ```bash
-tahuna research graph <session-id>
+tahuna-mf research graph <session-id>
 ```
 
 The default graph path is `.tahuna/research/<session-id>/progress.svg`. It shows the baseline, accepted trials, rejected trials, inconclusive trials, and running best line.
@@ -103,8 +103,8 @@ The Dashboard Hillclimb view reads synced research metadata when available. Use 
 ## Loop rules
 
 - Loop only for the user-requested wall-clock duration, for example 2 hours.
-- Let Tahuna decide accept, reject, or inconclusive. Do not implement a separate scorer or local ledger.
-- Preserve the final metric emission contract, such as `eval_loss=<number>`.
+- Let Model Factory decide accept, reject, or inconclusive. Do not implement a separate scorer or local ledger.
+- Preserve the exact metric key emitted by the baseline. For W&B and Transformers this may be `eval/loss`, so use `--metric final:eval/loss` after confirming the key with `tahuna-mf run metrics --tail 5 <run_id>`. Use `$tahuna-mf-track-metrics` if the baseline is missing the metric.
 - Always pass `--trial-title` on resume so the Dashboard graph and table have readable experiment labels.
 - Never edit outside the session editable allowlist.
 - Never change provider credentials, runtime secrets, lockfiles, or data files unless the user explicitly expands scope.
@@ -114,7 +114,7 @@ The Dashboard Hillclimb view reads synced research metadata when available. Use 
 
 ## Candidate patch guidance
 
-Prefer narrow hypotheses that can be evaluated by one Tahuna trial:
+Prefer narrow hypotheses that can be evaluated by one Model Factory trial:
 
 - tune learning rate, warmup, batch size, sequence length, LoRA rank, alpha, or dropout
 - adjust one training-loop behavior at a time

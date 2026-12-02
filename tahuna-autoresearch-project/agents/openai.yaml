@@ -1,4 +1,0 @@
-interface:
-  display_name: "Tahuna Autoresearch Project"
-  short_description: "Run bounded Auto-Research loops with Tahuna research, trial labels, and Hillclimb progress."
-  default_prompt: "Use $tahuna-autoresearch-project to run an autoresearch loop for my Tahuna project and label each trial for Hillclimb."
