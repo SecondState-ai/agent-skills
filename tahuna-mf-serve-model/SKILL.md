@@ -1,186 +1,68 @@
 ---
 name: tahuna-mf-serve-model
-description: Deploy trained model artifacts as Model Factory serves and operate long-running inference compute. Use when the task involves configuring inference.py or serve settings, choosing a run artifact or storage prefix, creating tahuna-mf serve deployments, preparing API-key-authenticated inference calls, monitoring serve status/logs, controlling serving cost, or stopping a running serve.
+description: Use for Model Factory compute-session serving with tahuna-mf serve, catalog weights or LoRA, custom inference.py, authenticated streaming, health checks, session cleanup, or measuring vLLM throughput and KV cache capacity.
 ---
 
-# Model Factory Serve Model
+# Serve a model on Model Factory
 
-## Goal
+Use a serve for a reusable endpoint. A finite evaluation that starts a private engine inside a training job exits with the job. Leave unrelated workloads running.
 
-Turn a trained model artifact into a Model Factory serve from the project directory using the `tahuna-mf` CLI.
+## Check the project and source
 
-Before starting a serve, verify that the artifact, compute settings, and expected duration fit the user's request. Include the stop command in the handoff.
-
-## Preflight
-
-Check the project and model source:
-
-```bash
-pwd
-test -f tahuna.toml && sed -n '1,260p' tahuna.toml
-test -f inference.py && sed -n '1,220p' inference.py
-tahuna-mf run list
-tahuna-mf serve list
-```
-
-If the user wants to serve a completed training run, identify:
-
-- run ID
-- artifact path inside the run output, such as `outputs/model` or `outputs/adapter`
-- whether `inference.py` expects `TAHUNA_MODEL_ROOT`
-
-If the user wants to serve an existing storage prefix, identify the exact prefix before creating the serve.
-
-If AWS provisioning is unavailable, have the deployment operator check the AWS configuration and GPU catalog before creating the serve.
-
-## Cost And Lifecycle Safety
-
-Serves are long-running compute. Always check existing serves before creating another one:
+In the linked project, inspect `tahuna.toml`, `inference.py` and dependency groups without printing secrets. Confirm the account, environment and target API. Before spending money, check for an existing serve and a ready catalog version.
 
 ```bash
 tahuna-mf serve list
+tahuna-mf models list
+tahuna-mf models versions inkling-2-mini
+tahuna-mf models show inkling-2-mini@native
 ```
 
-To stop a serve the user has authorized you to shut down:
+Substitute the requested model. Verify the digest, format, parent and loader. For Inkling read [Native serving and capacity](references/inkling.md) before choosing an engine or quoting speed. Never silently substitute the base for a requested adapter.
+
+- Catalog versions mount read-only at `TAHUNA_MODEL_DIR` with `TAHUNA_MODEL_DIGEST`. An adapter also gets its parent at `TAHUNA_BASE_MODEL_DIR` with `TAHUNA_BASE_MODEL_DIGEST`. The app must apply the adapter.
+- For a completed run inspect `tahuna-mf run show <run-id>` and the output path. For storage use the exact prefix. These sources use a pinned snapshot at `TAHUNA_MODEL_ROOT`. Reject resumable training checkpoints as inference inputs.
+
+## Configure and launch
+
+The serve owns routing and readiness. Its compute session owns the machine. Confirm the approved GPU count and type, volume, hourly cost when available, expected duration and stop plan. Avoid duplicate sessions. Obtain authorization for paid compute if missing.
+
+Check the environment's pinned engine supports the model, quantization and parsers. Model selection alone does not install an engine. In `[serve]` configure a tokenized command, dependencies, port, health path and startup deadline. Warden starts the process from the workspace. On the session relay bind loopback on `TAHUNA_SERVE_PORT` and return success on `TAHUNA_SERVE_HEALTH_PATH` only after loading. Keep provider credentials, runtime tokens and client keys out of the application.
+
+Sync changed code with `tahuna-mf sync code`. Choose **one** source. A configured `[serve].model` supplies the default when no explicit source is given.
 
 ```bash
-tahuna-mf serve stop <serve_id>
-```
-
-Do not create duplicate serves for the same model unless the user explicitly wants parallel deployments. If pricing is not displayed by Model Factory, avoid estimating exact cost and make the long-running risk explicit.
-
-## Inference App Contract
-
-The user's inference app owns request and response semantics. Model Factory owns provisioning, model materialization, health checks, logs, lifecycle, and authenticated proxying.
-
-The inference process should:
-
-- listen on the configured serve port
-- expose the configured health path
-- load the model from `TAHUNA_MODEL_ROOT` when possible
-- avoid embedding API keys or secrets in source
-- keep startup logs informative enough to debug model loading
-
-Use Model Factory env vars for runtime secrets:
-
-```bash
-tahuna-mf env_vars set HF_TOKEN=...
-```
-
-Do not put user-facing Model Factory API keys, provider credentials, or runtime tokens in `inference.py`. The Python app should trust the Model Factory proxy for user authentication and only handle inference semantics.
-
-## Configure Serve Settings
-
-Check that `tahuna.toml` has a `[serve]` section when serving is expected. It should include a command, dependency group if needed, port, health path, and default model path.
-
-Common expectations:
-
-- command runs from the project root
-- command is an array of tokens
-- dependency group is empty for base dependencies or the selected serve group
-- health path returns success only when the app is ready
-- default model path matches the artifact path produced by training
-
-If the serve dependency group is missing packages used by `inference.py`, update the user's `pyproject.toml` only with their approval.
-
-Local smoke check when safe:
-
-```bash
-uv run python -m py_compile inference.py
-```
-
-If the app has a fast local health check, run it. Skip local startup when it would download large models or require unavailable GPU hardware.
-
-## Create A Serve
-
-From a completed run:
-
-```bash
-tahuna-mf serve create --from-run <run_id> --model-path <artifact_path>
-```
-
-From a storage prefix:
-
-```bash
+tahuna-mf serve create --model <name>@<version> --verbose
+tahuna-mf serve create --from-run <run-id> --model-path outputs/model
 tahuna-mf serve create --from-storage-prefix <prefix>
 ```
 
-Use the explicit `--model-path` for run artifacts when there is any ambiguity. Do not guess between adapter-only and full-model directories; inspect the training output or ask the user.
-
-If serving from a run, use `tahuna-mf run show <run_id>` to confirm the artifact path. If serving from a storage prefix, copy the prefix exactly from Model Factory's storage/dashboard surface.
-
-## Monitor
-
-Use:
+## Verify the endpoint
 
 ```bash
-tahuna-mf serve list
-tahuna-mf serve show <serve_id>
-tahuna-mf serve logs <serve_id>
+tahuna-mf serve show --id "$SERVE_ID" --verbose
+tahuna-mf serve logs --id "$SERVE_ID" --tail 100
 ```
 
-For startup failures, inspect:
+Wait for `serving` and a connected relay. Use the inference URL printed by human-readable `serve show`, or resolve the returned inference path against the trusted Model Factory API origin. The URL belongs to this serve ID. Never use a GPU IP. Set `INFERENCE_URL` to that verified URL without a trailing slash. Supply the client's Model Factory API key privately in `TAHUNA_MF_API_KEY`. Dashboard sessions also support authenticated access.
 
-- model path or storage prefix
-- dependency group
-- port and health path
-- recent serve logs
-- whether the app binds to the expected host/port
-- whether model downloads require an env var such as `HF_TOKEN`
-
-Do not treat a serve as ready until `tahuna-mf serve show <serve_id>` reports a serving/healthy state and the configured health path has passed.
-
-## Call Inference
-
-Send inference requests to the Model Factory deployment used to create the serve:
-
-```text
-/api/serves/{serve_id}/inference[/...]
-```
-
-The path after `/inference` is forwarded to the user's app. The payload shape is whatever `inference.py` implements.
-
-For non-browser calls, the user needs a Model Factory API key from the Model Factory dashboard. Keep that API key outside source control and shell history where possible.
-
-Example shape:
+For an OpenAI-compatible application, use the following probes. Substitute the configured health path and served model name. Other applications define their own routes.
 
 ```bash
-curl -X POST "https://modelfactory.trysecondstate.com/api/serves/<serve_id>/inference" \
-  -H "Authorization: Bearer <model_factory_api_key>" \
-  -H "Content-Type: application/json" \
-  -d '{"prompt":"Hello"}'
+curl -fsS -H "Authorization: Bearer $TAHUNA_MF_API_KEY" "$INFERENCE_URL/health"
+curl -fsS -H "Authorization: Bearer $TAHUNA_MF_API_KEY" "$INFERENCE_URL/v1/models"
+curl -fsSN -H "Authorization: Bearer $TAHUNA_MF_API_KEY" \
+  -H 'Content-Type: application/json' "$INFERENCE_URL/v1/chat/completions" \
+  -d '{"model":"inkling-2-mini","messages":[{"role":"user","content":"What is 7 + 5?"}],"stream":true,"max_tokens":128,"stream_options":{"include_usage":true}}'
 ```
 
-Do not promise OpenAI-compatible routes unless the user's `inference.py` implements them.
+Check incremental text, completion usage and `[DONE]`. An unauthenticated request should fail. The initial session relay permits one in-flight request, returns 429 while busy and has a 120-second deadline. Check logs after a disconnect before retrying. Do not replay partially generated requests automatically.
 
-If the app exposes nested routes, append the route after `/inference`, for example:
-
-```text
-/api/serves/{serve_id}/inference/v1/chat/completions
-```
-
-Only use this shape when `inference.py` actually implements that route.
-
-## Stop
-
-Serves are long-running. Stop them when no longer needed:
+## Stop and hand off
 
 ```bash
-tahuna-mf serve stop <serve_id>
+tahuna-mf serve stop --id "$SERVE_ID"
+tahuna-mf serve show --id "$SERVE_ID"
 ```
 
-Use force only when graceful stop does not work:
-
-```bash
-tahuna-mf serve stop <serve_id> --force
-```
-
-End with a short handoff:
-
-- serve ID
-- model source
-- health/status
-- inference URL
-- stop command
-- API-key requirement for non-browser clients
-- any active duplicate serves that should be reviewed
+For authorized immediate shutdown use `tahuna-mf serve stop --force --id "$SERVE_ID"`. Confirm routing stops, the backing session terminates and the provider releases the machine and disposable volume. A failed serve alone does not prove billing stopped. Report serve ID, model and digest, health, URL, auth method, measured scope, remaining cost exposure and stop command. Never include the key.

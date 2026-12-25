@@ -46,7 +46,7 @@ In Cursor or Claude Code:
 - `tahuna-mf-setup-hardware` - Install/login to Model Factory, initialize a project, and choose GPU/volume settings.
 - `tahuna-mf-train-project` - Sync code/data, launch Model Factory training, monitor runs, and inspect artifacts.
 - `tahuna-mf-track-metrics` - Set up W&B logging and verify training and evaluation metrics in Model Factory.
-- `tahuna-mf-serve-model` - Deploy a trained model as a Model Factory serve, call inference, monitor logs, and stop serves.
+- `tahuna-mf-serve-model` - Serve catalog models or snapshots, verify authenticated streaming, measure inference and release compute sessions.
 - `tahuna-mf-autoresearch-project` - Run bounded Auto-Research loops with `tahuna-mf research run`, tracked-file patches, `--trial-title` labels, session JSON, Dashboard Hillclimb sync, and progress graphs.
 
 ## Skill Philosophy
