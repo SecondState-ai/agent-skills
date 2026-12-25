@@ -37,6 +37,8 @@ tahuna-mf serve create --from-run <run-id> --model-path outputs/model
 tahuna-mf serve create --from-storage-prefix <prefix>
 ```
 
+The CLI retries a dropped create request once with the same request ID. A new invocation gets a new ID and can allocate another GPU. If the result is uncertain, check `tahuna-mf serve list` and inspect the matching environment and launch time before trying again.
+
 ## Verify the endpoint
 
 ```bash
@@ -44,7 +46,9 @@ tahuna-mf serve show --id "$SERVE_ID" --verbose
 tahuna-mf serve logs --id "$SERVE_ID" --tail 100
 ```
 
-Wait for `serving` and a connected relay. Use the inference URL printed by human-readable `serve show`, or resolve the returned inference path against the trusted Model Factory API origin. The URL belongs to this serve ID. Never use a GPU IP. Set `INFERENCE_URL` to that verified URL without a trailing slash. Supply the client's Model Factory API key privately in `TAHUNA_MF_API_KEY`. Dashboard sessions also support authenticated access.
+Wait for `serving` and a connected relay. Use the inference URL printed by human-readable `serve show`, or resolve the returned inference path against the trusted Model Factory API origin. The URL belongs to this serve ID. Never use a GPU IP. Set `INFERENCE_URL` to that verified URL without a trailing slash. Reuse the owning account’s Model Factory API key in `TAHUNA_MF_API_KEY`. No separate vLLM key is needed. The dashboard can use its signed-in same-origin session. Keep keys out of browser code, logs, prompts and the worker.
+
+For OpenAI-compatible clients set `OPENAI_BASE_URL="$INFERENCE_URL/v1"` and pass the Model Factory key as the client API key. The current route is per serve. There is no shared origin-level `/v1` router. Read the model name from `/v1/models`. A stopped serve cannot accept requests, even if its proxy path is visible. A new serve requires a new URL.
 
 For an OpenAI-compatible application, use the following probes. Substitute the configured health path and served model name. Other applications define their own routes.
 
@@ -56,7 +60,7 @@ curl -fsSN -H "Authorization: Bearer $TAHUNA_MF_API_KEY" \
   -d '{"model":"inkling-2-mini","messages":[{"role":"user","content":"What is 7 + 5?"}],"stream":true,"max_tokens":128,"stream_options":{"include_usage":true}}'
 ```
 
-Check incremental text, completion usage and `[DONE]`. An unauthenticated request should fail. The updated staging relay and Warden admit three simultaneous requests per serve with independent ten-minute deadlines. A fourth gets 429 while all slots are occupied. Health, models and metrics probes count too. Verify the deployed versions before assuming parallel support. Check logs after a disconnect before retrying. Do not replay partially generated requests automatically.
+Check incremental text, completion usage and `[DONE]`. An unauthenticated request should fail. The relay and Warden admit three simultaneous requests per serve with independent ten-minute deadlines. A fourth gets 429 while all slots are occupied. Health, models and metrics probes count too. Verify the deployed versions before assuming parallel support. Check logs after a disconnect before retrying. Do not replay partially generated requests automatically.
 
 ## Stop and hand off
 
@@ -65,4 +69,4 @@ tahuna-mf serve stop --id "$SERVE_ID"
 tahuna-mf serve show --id "$SERVE_ID"
 ```
 
-For authorized immediate shutdown use `tahuna-mf serve stop --force --id "$SERVE_ID"`. Confirm routing stops, the backing session terminates and the provider releases the machine and disposable volume. A failed serve alone does not prove billing stopped. Report serve ID, model and digest, health, URL, auth method, measured scope, remaining cost exposure and stop command. Never include the key.
+For authorized immediate shutdown use `tahuna-mf serve stop --force --id "$SERVE_ID"`. Confirm routing stops, the backing session terminates and the provider releases the machine and disposable volume. A reported failure schedules cleanup immediately. Silent workers are checked on the recovery schedule after the heartbeat grace period. A failed serve alone does not prove billing stopped. Report serve ID, model and digest, health, URL, auth method, measured scope, remaining cost exposure and stop command. Never include the key.

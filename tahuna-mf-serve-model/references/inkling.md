@@ -4,13 +4,13 @@
 
 | Version | Use |
 | --- | --- |
-| `inkling-2-mini@native` | Staging inference. Upstream mixed NVFP4/MXFP8 checkpoint with bundled DSpark draft weights, 18.8 GiB. |
+| `inkling-2-mini@native` | Native inference. Upstream mixed NVFP4/MXFP8 checkpoint with bundled DSpark draft weights, 18.8 GiB. |
 | `inkling-2-mini@base` | BF16 training base, 49.2 GiB. Use a BF16-compatible server for inference. |
 | `inkling-2-mini@accounting82` | Alias for `@accounting82-lora`. This 21.4 MB adapter requires the BF16 parent and an adapter-aware loader. |
 
 The native launcher rejects adapter mounts. Do not claim Accounting 82 parity or speed from native base results. Confirm availability in the target catalog. Never rebuild weights on a GPU when a verified selection exists.
 
-## Native staging recipe
+## Native serving recipe
 
 In the Model Factory checkout consult `specs/Compute.md` and `examples/inkling-2-mini/inference.py`. Confirm that the operator pinned the following image on the API and gateway for the reserved environment before using the launcher.
 
@@ -18,7 +18,7 @@ In the Model Factory checkout consult `specs/Compute.md` and `examples/inkling-2
 docker.io/vllm/vllm-openai@sha256:eaa63fd6ee3aac77f3158e80ed79ec425db3a53f7cd666bf1954e96abfaf19a7
 ```
 
-Use the example as the project's inference entrypoint without overwriting a custom loader. The tested profile uses one 96 GB RTX PRO 6000, CUDA graphs, probabilistic DSpark with seven draft tokens, 0.85 GPU memory utilization, eight maximum sequences, and a 262,144-token context. Keep the image's vLLM dependencies. Allow 900 seconds for startup. With the project synced and paid compute approved, run `tahuna-mf serve create --model inkling-2-mini@native --verbose`. Follow the authenticated probes and cleanup in SKILL.md.
+Set `command = ["python3", "-u", "inference.py"]` under `[serve]`. The pinned image provides Python 3 without a bare `python` executable. Use the example as the project's inference entrypoint without overwriting a custom loader. The tested profile uses one 96 GB RTX PRO 6000, CUDA graphs, probabilistic DSpark with seven draft tokens, 0.85 GPU memory utilization, eight maximum sequences, and a 262,144-token context. Keep the image's vLLM dependencies. Allow 900 seconds for startup. With the project synced and paid compute approved, run `tahuna-mf serve create --model inkling-2-mini@native --verbose`. Follow the authenticated probes and cleanup in SKILL.md.
 
 ## Interpret speed measurements
 
