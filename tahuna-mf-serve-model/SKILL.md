@@ -56,7 +56,7 @@ curl -fsSN -H "Authorization: Bearer $TAHUNA_MF_API_KEY" \
   -d '{"model":"inkling-2-mini","messages":[{"role":"user","content":"What is 7 + 5?"}],"stream":true,"max_tokens":128,"stream_options":{"include_usage":true}}'
 ```
 
-Check incremental text, completion usage and `[DONE]`. An unauthenticated request should fail. The initial session relay permits one in-flight request, returns 429 while busy and has a 120-second deadline. Check logs after a disconnect before retrying. Do not replay partially generated requests automatically.
+Check incremental text, completion usage and `[DONE]`. An unauthenticated request should fail. The updated staging relay and Warden admit three simultaneous requests per serve with independent ten-minute deadlines. A fourth gets 429 while all slots are occupied. Health, models and metrics probes count too. Verify the deployed versions before assuming parallel support. Check logs after a disconnect before retrying. Do not replay partially generated requests automatically.
 
 ## Stop and hand off
 

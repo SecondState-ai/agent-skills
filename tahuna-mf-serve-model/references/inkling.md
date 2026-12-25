@@ -12,7 +12,7 @@ The native launcher rejects adapter mounts. Do not claim Accounting 82 parity or
 
 ## Native staging recipe
 
-In the Model Factory checkout consult `specs/Compute.md` and `examples/inkling-2-mini/inference.py`. Confirm that the operator pinned the following image on the API and gateway for the reserved environment before using the launcher. The benchmark did not change the shared engine pin.
+In the Model Factory checkout consult `specs/Compute.md` and `examples/inkling-2-mini/inference.py`. Confirm that the operator pinned the following image on the API and gateway for the reserved environment before using the launcher.
 
 ```text
 docker.io/vllm/vllm-openai@sha256:eaa63fd6ee3aac77f3158e80ed79ec425db3a53f7cd666bf1954e96abfaf19a7
@@ -37,6 +37,18 @@ Run `python3 examples/inkling-2-mini/benchmark.py` in the engine network namespa
 
 ## Size the KV cache
 
-The per-request limit includes prompt, template, reasoning and answer. Three independent 256 Ki-token sequences need 786,432 total token positions. At 32 KiB/token for [BF16 global attention](https://github.com/NielsRogge/inkling-2-mini-hillclimb/blob/main/THEORY.md), budget at least 8 GiB per full window or 24 GiB for three, before local state, drafting and allocator overhead. Eight sequence slots do not reserve eight full contexts. The current relay allows only one active request per serve.
+The per-request limit includes prompt, template, reasoning and answer. Three independent 256 Ki-token sequences need 786,432 total token positions. At 32 KiB/token for [BF16 global attention](https://github.com/NielsRogge/inkling-2-mini-hillclimb/blob/main/THEORY.md), budget at least 8 GiB per full window or 24 GiB for three, before local state, drafting and allocator overhead. Eight sequence slots do not reserve eight full contexts. The updated staging relay allows three in-flight requests per serve. This does not grant access across accounts.
 
-Before claiming capacity, record vLLM's available KV memory and maximum concurrency at 262,144 tokens for the exact engine, cache dtype and GPU. Check the hybrid cache allocation and drafter overhead. A single token-pool figure can be misleading for sliding-window layers. With authorized compute, prefill three distinct near-limit prompts concurrently on the engine, leave output headroom, verify simultaneous residency, retrieval and completed streams, and check for preemption, recomputation or OOM. Repeat through the authenticated route once it supports concurrency. Neither the short eight-request burst nor a successful single long prompt validates three full windows.
+## Verified authenticated capacity
+
+The staging native profile completed **three 256K windows simultaneously** in two trials on one GPU. Each client supplied 253,952 templated input tokens and generated 8,192 forced output tokens. Six of six retrieved their own code in final content, with zero prefix hits or preemptions. Expect staggered prefill. First text took 27–83 s and three-way decode overlapped for 48–51 s. Aggregate output including prefill was 143–176 tokens/s. At 128K (126,976 plus 4,096), first text took 10–31 s. Use shorter inputs when possible.
+
+After warmup vLLM allocated 56.99 GiB for KV. Its 2.22× startup concurrency estimate understated observed capacity for this workload. Treat these numbers as staging measurements under one owner, not guarantees across checkpoints, engines or users. The original staging image and project were restored after testing.
+
+To repeat after confirming the engine pin, authorization and trusted HTTPS API origin, run this from the Model Factory checkout with private client variables `TAHUNA_MF_API_URL` and `TAHUNA_MF_API_KEY`.
+
+```bash
+python3 examples/inkling-2-mini/capacity.py --serve-id "$SERVE_ID" --prompt-tokens 253952 --output-tokens 8192 --force-length --seed 0
+```
+
+Check token counts, retrieval, overlap, waiting requests, prefix reuse and preemptions. Sample VRAM and KV usage from inside the worker. A fourth external request, including a metrics probe, receives 429 while all three slots are occupied. Confirm cleanup after the test.
