@@ -93,6 +93,26 @@ If the data directory is huge or wrong, stop and fix `tahuna.toml` before syncin
 
 Never sync secrets as files. Use `tahuna-mf env_vars` for runtime secrets.
 
+## Choose weights and training state
+
+Before launching, check the target account, environment and CLI flags. Inspect the catalog first. Use these examples only for a project that supports the selected Inkling format.
+
+```bash
+tahuna-mf train --help
+tahuna-mf models list
+tahuna-mf models versions inkling-2-mini
+tahuna-mf models show inkling-2-mini@accounting82-lora
+tahuna-mf models show inkling-2-mini@base
+```
+
+Record the ready version, digest and parent. A CLI `--model name@version` overrides `model` under `[train]` in `tahuna.toml`. Leave projects that manage their own weights unselected.
+
+- For BF16 training from the base, use `tahuna-mf train --model inkling-2-mini@base`. Load the read-only `TAHUNA_MODEL_DIR` and check `TAHUNA_MODEL_DIGEST`. Write new artifacts to the configured output directory.
+- To start from Accounting 82, use `tahuna-mf train --model inkling-2-mini@accounting82-lora`. The alias `@accounting82` selects the same adapter. One selection stages both the adapter and its pinned BF16 base. Read the base and tokenizer from `TAHUNA_BASE_MODEL_DIR`, verify `TAHUNA_BASE_MODEL_DIGEST`, and apply the adapter from `TAHUNA_MODEL_DIR` with a compatible loader. Confirm trainable parameters before stepping. Fail if the loader cannot apply the adapter. Never substitute bare weights or the native inference export.
+- For a true resume, choose one of `--checkpoint <id>`, `--resume-from <run-id>` (latest complete checkpoint), or a catalog checkpoint. The trainer must restore its state from `TAHUNA_CHECKPOINT_DIR`. Verify step, optimizer and scheduler continuity. A LoRA file alone cannot resume an optimizer.
+
+On AWS, verified catalog files come from regional S3. Local NVMe reuse ends with the instance. Check logs for disk fallback and cache hits. Keep model access on the trusted trainer and pass through only the required read-only mounts and paths. Keep credentials, Docker access, grading data and weights out of analyst sandboxes.
+
 ## Launch
 
 Foreground run:
@@ -136,6 +156,10 @@ Keep these constraints explicit:
 - if warm compute is stale, start a new `--keep-warm-minutes` run
 - if warm compute is busy, wait or ask whether to cancel/monitor the active run
 
+Reuse warm compute only with compatible pinned weights and runtime. A warm host can still restart the trainer. Persistent compilation caching across hosts requires a configured trusted launcher and compatible image, hardware and inputs. Check restore logs before claiming a hit.
+
+For finite evaluations, use the training lifecycle and measure first generated token and first completed case. Use the Serve skill for a reusable API. For training, record request to first optimizer step, restored step if applicable, and first committed checkpoint separately.
+
 ## Monitor
 
 Use run commands after launch:
@@ -178,7 +202,7 @@ After completion:
 tahuna-mf run show <run_id>
 ```
 
-Confirm that expected model files are present under the configured output directory and surfaced on the run. Use this path later for serving, for example:
+Confirm that expected model files are present under the configured output directory and surfaced on the run. For a complete inference-ready directory accepted by the serving loader, use the run source. For an adapter, retain its parent reference and choose an adapter-aware launcher. Keep optimizer checkpoints private to training.
 
 ```bash
 tahuna-mf serve create --from-run <run_id> --model-path outputs/model
@@ -195,7 +219,7 @@ Use these first checks:
 - authentication failure: run `tahuna-mf login`
 - missing environment: run `tahuna-mf init .`
 - no synced code: run `tahuna-mf sync`
-- no GPU capacity: choose another GPU with similar or larger VRAM
+- no GPU capacity: check the previous launch for an existing machine before retrying within the approved hardware and spend
 - missing dependency: update `pyproject.toml`, lock dependencies, and rerun
 - missing secret: set it with `tahuna-mf env_vars set`
 - out of disk: increase volume before increasing GPU
@@ -203,7 +227,7 @@ Use these first checks:
 - AWS provisioning failure: check the GPU catalog and have the deployment operator verify region, quota, credentials, and networking
 - quiet startup: check whether dependencies or model weights are still installing/downloading
 - artifact mismatch: align `tahuna.toml` output directory with the script's actual output path
-- stale active compute: cancel active runs or stop unneeded serves
+- stale active compute: verify ownership, session status and provider state before any authorized cleanup
 
 ## Cleanup And Handoff
 
