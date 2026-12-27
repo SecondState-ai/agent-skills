@@ -37,7 +37,7 @@ Run `python3 examples/inkling-2-mini/benchmark.py` in the engine network namespa
 
 ## Size the KV cache
 
-The per-request limit includes prompt, template, reasoning and answer. Three independent 256 Ki-token sequences need 786,432 total token positions. At 32 KiB/token for [BF16 global attention](https://github.com/NielsRogge/inkling-2-mini-hillclimb/blob/main/THEORY.md), budget at least 8 GiB per full window or 24 GiB for three, before local state, drafting and allocator overhead. Eight sequence slots do not reserve eight full contexts. The updated staging relay allows three in-flight requests per serve. This does not grant access across accounts.
+The per-request limit includes prompt, template, reasoning and answer. Three independent 256 Ki-token sequences need 786,432 total token positions. At 32 KiB/token for [BF16 global attention](https://github.com/NielsRogge/inkling-2-mini-hillclimb/blob/main/THEORY.md), budget at least 8 GiB per full window or 24 GiB for three, before local state, drafting and allocator overhead. Eight sequence slots do not reserve eight full contexts. The standalone staging relay allows three in-flight requests per serve. This does not grant access across accounts.
 
 ## Verified authenticated capacity
 
@@ -51,4 +51,31 @@ To repeat after confirming the engine pin, authorization and trusted HTTPS API o
 python3 examples/inkling-2-mini/capacity.py --serve-id "$SERVE_ID" --prompt-tokens 253952 --output-tokens 8192 --force-length --seed 0
 ```
 
-Check token counts, retrieval, overlap, waiting requests, prefix reuse and preemptions. Sample VRAM and KV usage from inside the worker. A fourth external request, including a metrics probe, receives 429 while all three slots are occupied. Confirm cleanup after the test.
+Check token counts, retrieval, overlap, waiting requests, prefix reuse and preemptions. Sample VRAM and KV usage from inside the worker. On that standalone profile a fourth external request, including a metrics probe, receives 429 while all three slots are occupied. Confirm cleanup after the test.
+
+## Request settings and staging measurements
+
+Native Inkling's chat template defaults to high effort. Let callers set top-level `reasoning_effort` per request when the engine supports it. The template recognizes `none`, `minimal`, `low`, `medium`, `high`, `xhigh` and `max`. Engine validation may accept fewer values. `none` is a hint and can still produce reasoning. The template ignores `enable_thinking`. Budget for reasoning and visible output together. Check the finish reason, visible content and task result. A successful stream can consume its budget before displaying an answer.
+
+On 2026-12-27 a temporary staging pool ran one RTX PRO 6000 behind a CPU Ray head, native vLLM, DSpark with seven draft tokens and stream interval 8. This required a staging-specific engine profile. Do not assume a standard pool supports this configuration.
+
+Two bursts per level used 61-token synthetic finance questions, natural stopping, `reasoning_effort="none"` and up to 1,536 generated tokens. All 122 responses contained the expected ID. At 16 concurrent clients, median aggregate throughput was 1,345 generated tokens/s and p95 first visible text took 5.45 s. At 32, throughput reached 1,608 tokens/s and p95 rose to 9.62 s. These counts include reasoning. Matching an ID does not validate the analysis.
+
+For roughly 6,500-token ledgers, none of 58 requests returned the correct code within 1,536 generated tokens. With an 8,192-token budget and fresh data, one batch of four returned all four codes and one batch of eight returned five. Recheck quality on representative prompts before setting a concurrency target.
+
+### Admission limits for 128 simultaneous clients
+
+On the same type of staging pool, Ray queued excess requests immediately before forwarding to a single warm vLLM engine. The engine's `--max-num-seqs` stayed at 128. Each client supplied a 32-token prompt and requested exactly 128 generated tokens. No visible answer appeared within that budget. This measures generation and transport only.
+
+| Active cap | First full sweep, generated tokens/s | p95 first generated token | p95 admission wait |
+| ---: | ---: | ---: | ---: |
+| 8 | 1,043 | 14.37 s | 13.63 s |
+| 16 | 1,727 | 8.35 s | 7.48 s |
+| 32 | 2,638 | 4.87 s | 3.92 s |
+| 48 | 3,160 | 3.92 s | 3.05 s |
+| 64 | 396 | 39.64 s | 32.53 s |
+| 128 | 395 | 14.01 s | 0 s |
+
+All 768 first-round streams completed. The repeat reached 906 tokens/s at 128 and 1,965 at 48. At 16, 70 finished, 42 returned 502 and 16 failed stream validation. Health stayed unavailable while the cluster still showed serving. Stop sending work when probes fail. Check the head heartbeat separately from the worker, verify authenticated health and model identity, and retain every failed stream in reliability reports.
+
+Retest 32 and 48 with representative prompts before recommending a cap. These temporary admission limits are not public API parameters. Do not equate this experiment with restarting vLLM at different sequence limits.

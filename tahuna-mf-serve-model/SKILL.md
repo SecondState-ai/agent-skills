@@ -39,6 +39,22 @@ tahuna-mf serve create --from-storage-prefix <prefix>
 
 The CLI retries a dropped create request once with the same request ID. A new invocation gets a new ID and can allocate another GPU. If the result is uncertain, check `tahuna-mf serve list` and inspect the matching environment and launch time before trying again.
 
+## Private Ray pool on develop
+
+Check `tahuna-mf serve create --help` and the operator's pool configuration before launch. The standard path is one standalone session. A private Ray trial requires a configured network, a compatible digest and engine, a CPU head, and approval for every worker. Never change IAM, networking or runtime pins as part of an ordinary serve.
+
+- When the CLI advertises `--replicas`, use `tahuna-mf serve create --model <name@version> --replicas 2 --verbose` for two authorized GPU workers. One replica through the CLI uses standalone serving. For a one-worker Ray trial, an operator uses authenticated `POST /api/clusters` with `environment_id`, `model` and `replicas: 1`.
+- Treat the cluster ID as the head serve ID. Poll `GET /api/clusters/{id}` until every node is serving. Check authenticated health and verify each expected replica slot via repeated `GET /v1/models` calls. A healthy head alone proves little about worker readiness.
+- Check the matching digest profile. Pool defaults are 16 relay streams and four sequences per worker. The sequence setting also limits Ray requests and the worker's HTTP pool. Higher relay limits need a compatible Warden. Tune `profile.streamInterval` separately. Grouping tokens can reduce streaming overhead and delay visible updates. Keep the default of 1 until measured.
+- End the trial with authenticated `POST /api/clusters/{id}/stop`. Poll until stopped and verify every backing session, instance and disposable disk. Keep the network reserved until cleanup finishes.
+
+## Request parameters and measurement
+
+Use the model name returned by the endpoint. Let callers choose supported sampling and reasoning parameters on each request. Preserve defaults when omitted. Never reduce reasoning effort to relieve load. For native Inkling see the [request settings and staging measurements](references/inkling.md#request-settings-and-staging-measurements).
+
+For load tests, record prompt and output lengths, simultaneous clients, active engine requests, wait time, time to first generated token, time to first visible answer, completion usage, finish reasons and correctness. Count truncated outputs separately. Compare the same workload through the authenticated route. Queue excess requests or back off on 429. During relay recovery, recheck health and model identity before sending new work. A recovered connection cannot resume an interrupted stream.
+
+
 ## Verify the endpoint
 
 ```bash
@@ -48,7 +64,7 @@ tahuna-mf serve logs --id "$SERVE_ID" --tail 100
 
 Wait for `serving` and a connected relay. Use the inference URL printed by human-readable `serve show`, or resolve the returned inference path against the trusted Model Factory API origin. The URL belongs to this serve ID. Never use a GPU IP. Set `INFERENCE_URL` to that verified URL without a trailing slash. Reuse the owning account’s Model Factory API key in `TAHUNA_MF_API_KEY`. No separate vLLM key is needed. The dashboard can use its signed-in same-origin session. Keep keys out of browser code, logs, prompts and the worker.
 
-For OpenAI-compatible clients set `OPENAI_BASE_URL="$INFERENCE_URL/v1"` and pass the Model Factory key as the client API key. The current route is per serve. There is no shared origin-level `/v1` router. Read the model name from `/v1/models`. A stopped serve cannot accept requests, even if its proxy path is visible. A new serve requires a new URL.
+For standalone and cluster OpenAI-compatible clients set `OPENAI_BASE_URL="$INFERENCE_URL/v1"` and pass the Model Factory key as the client API key. The current route is per serve. There is no shared origin-level `/v1` router. Read the model name from `/v1/models`. A stopped serve cannot accept requests, even if its proxy path is visible. A new serve requires a new URL.
 
 For an OpenAI-compatible application, use the following probes. Substitute the configured health path and served model name. Other applications define their own routes.
 
@@ -60,7 +76,7 @@ curl -fsSN -H "Authorization: Bearer $TAHUNA_MF_API_KEY" \
   -d '{"model":"inkling-2-mini","messages":[{"role":"user","content":"What is 7 + 5?"}],"stream":true,"max_tokens":128,"stream_options":{"include_usage":true}}'
 ```
 
-Check incremental text, completion usage and `[DONE]`. An unauthenticated request should fail. The relay and Warden admit three simultaneous requests per serve with independent ten-minute deadlines. A fourth gets 429 while all slots are occupied. Health, models and metrics probes count too. Verify the deployed versions before assuming parallel support. Check logs after a disconnect before retrying. Do not replay partially generated requests automatically.
+Check incremental text, completion usage and `[DONE]`. An unauthenticated request should fail. Standalone serves admit three simultaneous requests. A private Ray head with a capacity-aware Warden admits 16 across its workers by default, subject to the digest profile and advertised capacity. Streaming requests can run until completion, cancellation or disconnect when both components support it. Older deployments can still cut off streams after ten minutes. New requests get 429 while all slots are occupied. Health, models and metrics probes count too. Verify the deployed versions before assuming parallel support. Check logs after a disconnect before retrying. Do not replay partially generated requests automatically.
 
 ## Stop and hand off
 
