@@ -78,4 +78,27 @@ On the same type of staging pool, Ray queued excess requests immediately before 
 
 All 768 first-round streams completed. The repeat reached 906 tokens/s at 128 and 1,965 at 48. At 16, 70 finished, 42 returned 502 and 16 failed stream validation. Health stayed unavailable while the cluster still showed serving. Stop sending work when probes fail. Check the head heartbeat separately from the worker, verify authenticated health and model identity, and retain every failed stream in reliability reports.
 
-Retest 32 and 48 with representative prompts before recommending a cap. These temporary admission limits are not public API parameters. Do not equate this experiment with restarting vLLM at different sequence limits.
+The admission limits are private test settings. Changing them does not restart vLLM or change its sequence limit.
+
+### Reliability retest on 27 December 2026
+
+Start at **32 active requests** for this short workload. Ray admitted requests ahead of one native Inkling engine on one Spot RTX PRO 6000 with a separate m6i.large head. The private test used 256 relay slots, 128 vLLM sequence slots, stream interval 8 and seven DSpark draft tokens. Only the admission limit changed. Keep reasoning effort under caller control.
+
+All 3,328 authenticated streams finished with usage and `[DONE]`, including two warmup bursts. Each row excludes warmup and covers 12 bursts of 128 simultaneous clients, alternating the order of the limits. Throughput is the median across bursts. Latencies are pooled across requests and include time waiting for admission.
+
+| Active | Completed | Generated tokens/s, median (range) | p95 wait | p95 first token | p95 completion |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 | 1,536/1,536 | 2,649 (1,665–2,688) | 6.26 s | 7.11 s | 8.28 s |
+| 48 | 1,536/1,536 | 2,064 (1,532–3,178) | 8.07 s | 8.96 s | 10.18 s |
+
+Each prompt used 32 tokens. The 128 generated tokens were all reasoning. These results measure transport and generation, with no visible answers to score. Triton compiled kernels during early requests. Repeat with representative inputs and enough output for a final answer before sizing a deployment.
+
+Warden now batches logs on a bounded queue so slow log delivery cannot stall the heartbeat loop. Overflow can drop logs. Ray reserves a probe slot and uses a separate HTTP client for vLLM health. During the measured run all 121 authenticated probes succeeded, the slowest took 433 ms and neither sampled heartbeat was older than 4.52 s after readiness. Keep checking both nodes independently. A passing burst test cannot establish long-term availability.
+
+### Three full contexts through Ray
+
+On that same engine, three simultaneous independent requests each used **253,952 input + 8,192 generated = 262,144 tokens**. All three returned the correct code. First tokens arrived at 27.5, 53.9 and 80.5 s. All three decoded together for 44.6 s. The last stream finished at 127.1 s, giving 193 generated tokens/s combined including prefill. Up to two requests waited during prefill. Sampled KV usage peaked at 78.1%, versus 7.0% for short bursts. No prefix hits or preemptions occurred.
+
+Treat three as the verified simultaneous full-window count. The maximum remains unmeasured. At 32 KiB per token for global attention alone, 32 or 48 full windows would need 256 or 384 GiB respectively on a 96 GB GPU. Queue long prompts separately or reduce concurrency.
+
+The test-only Ray route returned a truncated large `/tokenize` JSON response once. The harness read the count from the response prefix and verified all token counts independently against final stream usage. Keep the full-array response issue separate from chat completion reliability. The temporary profiling routes and admission controls are absent from ordinary serving.
