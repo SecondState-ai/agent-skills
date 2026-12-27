@@ -102,3 +102,22 @@ On that same engine, three simultaneous independent requests each used **253,952
 Treat three as the verified simultaneous full-window count. The maximum remains unmeasured. At 32 KiB per token for global attention alone, 32 or 48 full windows would need 256 or 384 GiB respectively on a 96 GB GPU. Queue long prompts separately or reduce concurrency.
 
 The test-only Ray route returned a truncated large `/tokenize` JSON response once. The harness read the count from the response prefix and verified all token counts independently against final stream usage. Keep the full-array response issue separate from chat completion reliability. The temporary profiling routes and admission controls are absent from ordinary serving.
+
+### Mixed traffic and token reservations, 27 December 2026
+
+On the private Ray trial, use context-aware admission when short-request latency and KV headroom matter more than batch throughput. Keep count-only admission for comparison. The operator sets the policy on the model digest. Clients retain control of output length and reasoning.
+
+One RTX PRO 6000 served a warm native engine with 128 sequence slots and a CPU head. Both modes admitted up to 32 generations. The budget mode allowed 589,824 reserved tokens per replica, enough for two 262,144-token windows and 65,536 tokens of headroom. Once smaller arrivals consume the waiting request's token cost in aggregate, it gets priority. In the first design a fixed 32 overtakes stopped useful work too early and raised p95 to 84.3 s with 128 short arrivals.
+
+The final comparison used three simultaneous synthetic retrieval prompts of 253,952 input and 8,192 forced output tokens each. Four equal waves of short requests arrived at 4, 26, 50 and 72 s. Each short request used 32 input and 128 generated reasoning tokens. First token includes reasoning. No short request produced a visible answer in that budget.
+
+| Short arrivals | Policy | Short p50 / p95 first token | Last long first token | Peak sampled KV | Batch finish | Generated tokens/s | Codes found |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 | Count | 40.5 / 74.5 s | 78.5 s | 77.6% | 125.2 s | 229 | 2/3 |
+| 32 | Budget | 14.7 / 48.7 s | 114.0 s | 62.2% | 148.0 s | 194 | 2/3 |
+| 128 | Count | 47.7 / 77.3 s | 81.3 s | 78.1% | 131.2 s | 312 | 3/3 |
+| 128 | Budget | 22.2 / 52.1 s | 119.8 s | 61.9% | 143.3 s | 286 | 3/3 |
+
+All 716 streams including warmup and short controls passed transport and token-count checks. All 185 health probes succeeded. With 128 short clients alone, count and budget modes achieved 2,646 and 2,651 generated tokens/s. The third long request in the mixed runs waited 86–90 s for budget. Each mode retrieved five of six codes. A completed stream does not establish accuracy.
+
+Each cell represents one run on the same GPU. The order reversed between loads. The matched long prompts differed in the leading log ID to avoid reusing KV pages. There were zero prefix hits and zero preemptions. Exclude an earlier replay that reused 761,664 prefix tokens. Repeat with representative outputs and data before making a latency commitment.
