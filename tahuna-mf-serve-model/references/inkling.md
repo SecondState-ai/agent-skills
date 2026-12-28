@@ -5,8 +5,9 @@
 | Version | Use |
 | --- | --- |
 | `inkling-2-mini@native` | Native inference. Upstream mixed NVFP4/MXFP8 checkpoint with bundled DSpark draft weights, 18.8 GiB. |
-| `inkling-2-mini@base` | BF16 training base, 49.2 GiB. Use a BF16-compatible server for inference. |
-| `inkling-2-mini@accounting82` | Alias for `@accounting82-lora`. This 21.4 MB adapter requires the BF16 parent and an adapter-aware loader. |
+| `inkling-2-mini@base` | BF16 base, 49.2 GiB. Use its pinned Prime loader on a configured private pool. |
+| `inkling-2-mini@fdd52-lora` | Checkpoint 52. Resolve the BF16 parent and require the separate FDD52 loader. Verify 168 projection pairs and the served ID before scoring. |
+| `inkling-2-mini@accounting82-lora` | Prime adapter for checkpoint 82. Requires its own approved loader. Resolve aliases in the target catalog before use. |
 
 The native launcher rejects adapter mounts. Do not claim Accounting 82 parity or speed from native base results. Confirm availability in the target catalog. Never rebuild weights on a GPU when a verified selection exists.
 
