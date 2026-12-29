@@ -69,7 +69,9 @@ tahuna-mf serve logs --id "$SERVE_ID" --tail 100
 
 Wait for `serving` and a connected relay. Use the inference URL printed by human-readable `serve show`, or resolve the returned inference path against the trusted Model Factory API origin. The URL belongs to this serve ID. Never use a GPU IP. Set `INFERENCE_URL` to that verified URL without a trailing slash. Reuse the owning account’s Model Factory API key in `TAHUNA_MF_API_KEY`. No separate vLLM key is needed. The dashboard can use its signed-in same-origin session. Keep keys out of browser code, logs, prompts and the worker.
 
-For standalone and cluster OpenAI-compatible clients set `OPENAI_BASE_URL="$INFERENCE_URL/v1"` and pass the Model Factory key as the client API key. The current route is per serve. There is no shared origin-level `/v1` router. Read the model name from `/v1/models`. A stopped serve cannot accept requests, even if its proxy path is visible. A new serve requires a new URL.
+For owner diagnostics, set `OPENAI_BASE_URL="$INFERENCE_URL/v1"` with the account key. This URL belongs to one serve.
+
+For external text chat use `https://modelfactory.anystate.co/api/v1` and a dedicated inference key. Never give clients the account key. With owner authorization, PUT `/api/inference/routes` using the active serve or Ray head ID, exact live model ID, verified context, output, country, region and USD prices per token. POST `/api/inference/keys` with model, name, days and rpm. Store the returned secret once outside the workspace. Revoke via DELETE `/api/inference/keys/{id}`. Verify discovery, chat, usage and streaming through the scoped URL. Discovery survives idle shutdown. Generation requires a running model. Repeat the PUT with the same model ID when replacing the backend. See the serving guide for the JSON fields.
 
 For an OpenAI-compatible application, use the following probes. Substitute the configured health path and served model name. Other applications define their own routes.
 
